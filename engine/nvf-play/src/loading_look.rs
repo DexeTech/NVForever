@@ -199,7 +199,7 @@ pub fn fit_tip(
         let image = data.and_then(|d| look.pictures.file(BAND_TEXTURE, d, &mut images, bc)).map(|(image, _)| image);
         let lines = tip_lines(&font.font, &tip.text, &tip.style, size);
         let at = band(tip.style.y, lines.len(), line_pitch(number, &font.font));
-        let [r, g, b] = tip.style.colour.map(|c| c / 255.0);
+        let colour = tip_colour(&tip.style);
         commands.entity(entity).despawn_related::<Children>().with_children(|p| {
             if let (Some((top, height)), Some(image)) = (at, image) {
                 for alpha in BAND_LAYERS {
@@ -208,10 +208,23 @@ pub fn fit_tip(
                 }
             }
             for (line, x, base) in &lines {
-                set_line(p, &font, line, *x, *base, Color::srgb(r, g, b));
+                set_line(p, &font, line, *x, *base, colour);
             }
         });
     }
+}
+
+/// The tip's colour: the data's, but once the player has chosen another HUD colour that one
+/// in place of the game's own amber, as the emblem is drawn in it [design: issue #11057]. A
+/// mod's own colour stays.
+fn tip_colour(style: &TipStyle) -> Color {
+    let hud = amber(255.0);
+    let [r, g, b] = crate::interface::AMBER;
+    if hud != Color::srgb(r, g, b) && style.colour == TipStyle::FALLBACK.colour {
+        return hud;
+    }
+    let [r, g, b] = style.colour.map(|c| c / 255.0);
+    Color::srgb(r, g, b)
 }
 
 /// A node of the rotation keys: it turns what hangs under it about its pivot.
@@ -527,6 +540,17 @@ mod tests {
             assert_eq!(new_layout.0.truncate(), WIDE);
             assert_ne!(new_layout, old_layout);
         });
+    }
+
+    #[test]
+    fn the_tip_takes_a_chosen_hud_colour_but_keeps_a_mods_own() {
+        let own = TipStyle { colour: [51.0, 102.0, 255.0], ..TipStyle::FALLBACK };
+        let own_colour = Color::srgb(0.2, 0.4, 1.0);
+        assert_eq!(tip_colour(&TipStyle::FALLBACK), Color::srgb(1.0, 180.0 / 255.0, 53.0 / 255.0));
+        assert_eq!(tip_colour(&own), own_colour);
+        let _colours = crate::interface::colours_at([255, 255, 255], [26, 255, 128]);
+        assert_eq!(tip_colour(&TipStyle::FALLBACK), Color::srgb(1.0, 1.0, 1.0));
+        assert_eq!(tip_colour(&own), own_colour);
     }
 
     #[test]
