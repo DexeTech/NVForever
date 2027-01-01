@@ -308,6 +308,7 @@ mod coop_guest_trade_data;
 mod coop_host_story;
 mod coop_bout;
 mod coop_joint;
+mod coop_own_scripts;
 mod coop_party;
 mod coop_party_menu;
 mod coop_quest_tools;
